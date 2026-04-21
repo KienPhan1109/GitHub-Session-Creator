@@ -28,12 +28,7 @@
 
 ### Cách nhanh (Khuyến nghị)
 
-Tải file `.exe` tại thư mục [`release/`](./release/) và chạy trực tiếp:
-
-```
-📁 release/
- └── GitHubSessionCreator.exe    ← Double-click để chạy
-```
+👉 Tải file **`GitHubSessionCreator.exe`** tại trang [**Releases**](https://github.com/KienPhan1109/GitHub-Session-Creator/releases/latest) và chạy trực tiếp — không cần cài đặt.
 
 > **Lưu ý:** Windows Defender có thể cảnh báo vì app chưa được ký số (code signing). Nhấn **"More info" → "Run anyway"** để bỏ qua.
 
@@ -75,8 +70,6 @@ npm start
 tool-github/
 ├── 📁 assets/
 │   └── icon.png                    # Logo app
-├── 📁 release/
-│   └── GitHubSessionCreator.exe    # 🎯 File chạy chính
 ├── 📁 src/
 │   ├── 📁 main/
 │   │   ├── main.js                 # Electron main process
