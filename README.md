@@ -23,6 +23,9 @@
 - 📊 **Tiến trình trực quan** — Progress bar và Console log theo thời gian thực
 - ⚡ **Tự động phát hiện** — Nhận diện SESSION tiếp theo cần tạo
 - 📦 **Portable** — Chỉ cần 1 file `.exe`, không cần cài đặt
+- 🚢 **Bulk Deployer** — Kéo thả thư mục, tự động tạo repo & push code hàng loạt
+
+---
 
 ## 📥 Tải về & Sử dụng
 
@@ -36,8 +39,8 @@
 
 ```bash
 # 1. Clone repo
-git clone <repo-url>
-cd tool-github
+git clone https://github.com/KienPhan1109/GitHub-Session-Creator.git
+cd GitHub-Session-Creator
 
 # 2. Cài đặt dependencies
 npm install
@@ -46,7 +49,13 @@ npm install
 npm start
 ```
 
+---
+
 ## 🛠️ Hướng dẫn sử dụng
+
+### Tab 1 — Auto Creator
+
+Tự động tạo **Team + Repos** theo cấu trúc SESSION.
 
 1. **Mở app** → Nhập **GitHub Personal Access Token** và **Organization Name**
 2. Nhấn **"Lưu cấu hình"** để app ghi nhớ cho lần sau
@@ -57,6 +66,18 @@ npm start
    - **Exercises / SESSION**: Số bài tập mỗi session
 5. Nhấn **"Bắt đầu tạo"** và theo dõi tiến trình
 
+### Tab 2 — Bulk Deployer
+
+Đẩy code hàng loạt từ máy tính lên GitHub Organization.
+
+1. Chọn hoặc tạo **Team** đích
+2. **Kéo & thả** thư mục mẹ chứa các project con vào ô Drop Zone
+3. Chỉnh sửa tên repo đích, quyền truy cập (PULL / PUSH / ADMIN), chế độ Private
+4. Bật **Auto .gitignore** nếu muốn tự động thêm template `.gitignore`
+5. Nhấn **"Deploy All"** — app sẽ tạo repo, add vào team, và push code tự động
+
+---
+
 ### Cách tạo GitHub Token
 
 1. Truy cập [GitHub Settings → Tokens](https://github.com/settings/tokens)
@@ -64,25 +85,57 @@ npm start
 3. Cấp quyền: `repo`, `admin:org`, `write:org`, `read:org`
 4. Copy token và dán vào app
 
+---
+
+## 📋 Mỗi SESSION tạo gì?
+
+| Thành phần | Tên | Mô tả |
+|---|---|---|
+| **Team** | `SESSION-XX` | Team trong Organization |
+| **Repos** | `SESSION-XX-Exercise_01` ... `Exercise_NN` | Repo bài tập |
+| **Repo** | `SESSION-XX-GeneralPractice` | Repo thực hành chung |
+
+> Tất cả repos được tự động add vào Team tương ứng với quyền **READ**.
+
+**Ví dụ:** Với `SESSION-03` và 5 exercises, app sẽ tạo:
+
+```
+SESSION-03                  ← Team
+SESSION-03-Exercise_01      ← Repo
+SESSION-03-Exercise_02      ← Repo
+SESSION-03-Exercise_03      ← Repo
+SESSION-03-Exercise_04      ← Repo
+SESSION-03-Exercise_05      ← Repo
+SESSION-03-GeneralPractice  ← Repo
+```
+
+---
+
 ## 📁 Cấu trúc dự án
 
 ```
-tool-github/
+GitHub-Session-Creator/
 ├── 📁 assets/
-│   └── icon.png                    # Logo app
+│   └── icon.png                          # Logo app
 ├── 📁 src/
 │   ├── 📁 main/
-│   │   ├── main.js                 # Electron main process
-│   │   ├── preload.js              # IPC bridge
-│   │   └── github-api.js           # GitHub API module
+│   │   ├── main.js                       # Electron main process
+│   │   ├── preload.js                    # IPC bridge (contextBridge)
+│   │   ├── github-api.js                 # GitHub REST API module
+│   │   └── 📁 constants/
+│   │       └── gitignore-template.js     # Template .gitignore tự động
 │   └── 📁 renderer/
-│       ├── index.html              # Giao diện
-│       ├── style.css               # Styling
-│       └── renderer.js             # UI logic
+│       ├── index.html                    # Giao diện chính
+│       ├── style.css                     # Styling (dark mode, glassmorphism)
+│       └── renderer.js                   # UI logic (Auto Creator + Bulk Deployer)
+├── 📁 release/
+│   └── GitHubSessionCreator.exe          # File .exe portable
 ├── .gitignore
 ├── package.json
 └── README.md
 ```
+
+---
 
 ## 🔧 Build lại file .exe
 
@@ -91,30 +144,35 @@ tool-github/
 npm run build
 ```
 
-File output sẽ nằm tại `dist/GitHub Session Creator <version>.exe`.
+File output sẽ nằm tại thư mục `dist/`.
 
-## 📋 Mỗi SESSION tạo gì?
+Để copy vào `release/`:
 
-| Thành phần | Tên | Mô tả |
-|---|---|---|
-| **Team** | `SESSION-XX` | Team trong Organization |
-| **Repos** | `SESSION-XX-Exercise_01` ... `Exercise_N` | Repo bài tập |
-| **Repo** | `SESSION-XX-GeneralPractice` | Repo thực hành chung |
+```bash
+copy "dist\GitHub Session Creator 1.0.0.exe" "release\GitHubSessionCreator.exe"
+```
 
-> Tất cả repos được tự động add vào Team tương ứng với quyền **READ**.
+---
 
 ## ⚙️ Công nghệ sử dụng
 
-- [Electron](https://www.electronjs.org/) — Desktop app framework
-- [Axios](https://axios-http.com/) — HTTP client cho GitHub API
-- [electron-store](https://github.com/sindresorhus/electron-store) — Lưu trữ cấu hình
-- [electron-builder](https://www.electron.build/) — Đóng gói `.exe`
+| Công nghệ | Vai trò |
+|---|---|
+| [Electron](https://www.electronjs.org/) | Desktop app framework |
+| [Axios](https://axios-http.com/) | HTTP client cho GitHub API |
+| [electron-store](https://github.com/sindresorhus/electron-store) | Lưu trữ cấu hình local |
+| [electron-builder](https://www.electron.build/) | Đóng gói `.exe` portable |
+
+---
 
 ## 📌 Lịch sử phiên bản
 
 | Phiên bản | Ngày | Thay đổi |
 |---|---|---|
-| **v1.0.0** | 21/04/2026 | 🎉 Phiên bản đầu tiên — Giao diện Desktop, tự động tạo Sessions/Repos, lưu cấu hình, đóng gói `.exe` |
+| **v1.0.0** | 21/04/2026 | 🎉 Phiên bản đầu tiên — Auto Creator: tạo Sessions/Repos, lưu cấu hình, đóng gói `.exe` |
+| **v1.1.0** | 25/05/2026 | 🚢 Bulk Deployer — Kéo thả thư mục, tạo repo & push code hàng loạt, auto `.gitignore` |
+
+---
 
 ## 👨‍💻 Người phát triển
 
@@ -131,4 +189,3 @@ File output sẽ nằm tại `dist/GitHub Session Creator <version>.exe`.
     </td>
   </tr>
 </table>
-

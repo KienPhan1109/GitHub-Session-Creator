@@ -1,7 +1,13 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("path");
+const fs = require("fs/promises");
+const fsSync = require("fs");
+const cp = require("child_process");
+const util = require("util");
+const execPromise = util.promisify(cp.exec);
 const Store = require("electron-store");
 const { GitHubAPI, sleep } = require("./github-api");
+const { GITIGNORE_TEMPLATE } = require("./constants/gitignore-template");
 
 const store = new Store({
     defaults: {
@@ -178,6 +184,111 @@ ipcMain.handle("start-creation", async (event, params) => {
     sendProgress(totalSteps, totalSteps, "Done!");
 
     return { success: true };
+});
+
+// ========== Bulk Deployer IPC Handlers ==========
+
+ipcMain.handle("get-all-teams", async (_event, token, org) => {
+    const github = new GitHubAPI(token, org);
+    return await github.getTeamsDetailed();
+});
+
+ipcMain.handle("github-create-team", async (_event, token, org, name) => {
+    return await (new GitHubAPI(token, org)).createTeam(name);
+});
+
+ipcMain.handle("github-create-repo", async (_event, token, org, name, isPrivate) => {
+    return await (new GitHubAPI(token, org)).createRepo(name, isPrivate);
+});
+
+ipcMain.handle("github-add-repo-to-team", async (_event, token, org, teamSlug, repoName, permission) => {
+    return await (new GitHubAPI(token, org)).addRepoToTeam(teamSlug, repoName, permission);
+});
+
+ipcMain.handle("scan-directory", async (_event, folderPath) => {
+    try {
+        const stats = await fs.stat(folderPath);
+        if (!stats.isDirectory()) { return { success: false, error: "Đường dẫn không phải là thư mục" }; }
+
+        const entries = await fs.readdir(folderPath, { withFileTypes: true });
+        const items = [];
+        
+        for (const entry of entries) {
+            if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git" && entry.name !== "dist" && entry.name !== "build") {
+                const fullPath = path.join(folderPath, entry.name);
+                const hasGit = fsSync.existsSync(path.join(fullPath, ".git"));
+                items.push({
+                    id: Math.random().toString(36).substring(2, 9),
+                    name: entry.name,
+                    fullPath: fullPath,
+                    hasGit: hasGit
+                });
+            }
+        }
+        return { success: true, items };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+
+ipcMain.handle("prompt-overwrite", async (_event, folderName) => {
+    const options = {
+        type: 'warning',
+        buttons: ['Ghi đè (Overwrite)', 'Bỏ qua (Skip)', 'Hủy toàn bộ (Cancel)'],
+        title: 'Phát hiện Git Repo cũ',
+        message: `Thư mục "${folderName}" đã là một Git Repository.\nBạn muốn xử lý thế nào?`,
+        defaultId: 1,
+        cancelId: 2
+    };
+    
+    // In electron 35.x dialog.showMessageBox returns a Promise
+    const result = await dialog.showMessageBox(mainWindow, options);
+    const btns = ['overwrite', 'skip', 'cancel'];
+    return btns[result.response];
+});
+
+ipcMain.handle("git-push-folder", async (_event, params) => {
+    const { folderPath, token, org, repoName, autoIgnore } = params;
+    
+    try {
+        // 1. Tự động thêm .gitignore nếu cần
+        if (autoIgnore) {
+            const gitignorePath = path.join(folderPath, ".gitignore");
+            if (fsSync.existsSync(gitignorePath)) {
+                await fs.appendFile(gitignorePath, "\n" + GITIGNORE_TEMPLATE);
+            } else {
+                await fs.writeFile(gitignorePath, GITIGNORE_TEMPLATE);
+            }
+        }
+
+        // 2. Các lệnh Git cơ bản
+        await execPromise(`git init`, { cwd: folderPath });
+        
+        // Remove existing origin safely
+        try { await execPromise(`git remote remove origin`, { cwd: folderPath }); } catch (e) {}
+
+        // Construct remote URL with token
+        const remoteUrl = `https://${token}@github.com/${org}/${repoName}.git`;
+        
+        await execPromise(`git remote add origin ${remoteUrl}`, { cwd: folderPath });
+        await execPromise(`git add .`, { cwd: folderPath });
+        
+        try {
+            await execPromise(`git commit -m "Auto-deploy via GitHub Session Creator"`, { cwd: folderPath });
+        } catch (e) {
+            // It's possible there is nothing to commit, which returns exit code 1
+            if (!e.message.includes('nothing to commit')) {
+                throw e;
+            }
+        }
+        
+        await execPromise(`git branch -M main`, { cwd: folderPath });
+        await execPromise(`git push -u origin main --force`, { cwd: folderPath });
+
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
 });
 
 // Window controls (custom title bar)

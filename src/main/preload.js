@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("electronAPI", {
     // Cấu hình
@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld("electronAPI", {
     onProgress: (callback) => {
         ipcRenderer.on("progress-update", (_event, data) => callback(data));
     },
+
+    // Bulk Deployer API
+    getAllTeams: (token, org) => ipcRenderer.invoke("get-all-teams", token, org),
+    githubCreateTeam: (token, org, name) => ipcRenderer.invoke("github-create-team", token, org, name),
+    githubCreateRepo: (token, org, name, isPrivate) => ipcRenderer.invoke("github-create-repo", token, org, name, isPrivate),
+    githubAddRepoToTeam: (token, org, teamSlug, repoName, permission) => ipcRenderer.invoke("github-add-repo-to-team", token, org, teamSlug, repoName, permission),
+    scanDirectory: (folderPath) => ipcRenderer.invoke("scan-directory", folderPath),
+    promptOverwrite: (folderName) => ipcRenderer.invoke("prompt-overwrite", folderName),
+    gitPushFolder: (params) => ipcRenderer.invoke("git-push-folder", params),
+    getFilePath: (file) => webUtils.getPathForFile(file),
 
     // Window controls
     windowMinimize: () => ipcRenderer.invoke("window-minimize"),

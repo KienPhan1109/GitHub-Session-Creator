@@ -49,11 +49,18 @@
                     <span class="gradient-text">GitHub</span> Session Creator
                 </h1>
                 <p class="app-subtitle">Tự động tạo Teams & Repositories cho Organization</p>
+                <div class="tabs">
+                    <button class="tab-btn active" data-target="autoCreator">Auto Creator</button>
+                    <button class="tab-btn" data-target="bulkDeployer">Bulk Deploy</button>
+                </div>
             </header>
 
-            <!-- Main Content Grid -->
-            <div class="main-grid">
-                <!-- Left Panel: Configuration -->
+            <!-- Main Content Views -->
+            <div class="views-container">
+                <!-- View 1: Auto Creator -->
+                <div class="view active" id="autoCreatorView">
+                    <div class="main-grid">
+                        <!-- Left Panel: Configuration -->
                 <div class="panel config-panel">
                     <div class="panel-glass">
                         <!-- Section: Connection -->
@@ -145,6 +152,78 @@
                             <div class="log-entry log-info">
                                 <span class="log-time">--:--:--</span>
                                 <span class="log-text">Sẵn sàng. Hãy nhập Token và Organization để bắt đầu.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- View 2: Bulk Deployer -->
+                <div class="view" id="bulkDeployerView">
+                    <div class="bulk-grid">
+                        <!-- Left: Drop Zone -->
+                        <div class="panel">
+                            <div class="panel-glass drop-zone" id="dropZone">
+                                <div class="drop-icon">📂</div>
+                                <h3>Kéo & thả thư mục mẹ vào đây</h3>
+                                <p>App sẽ phân tích cấu trúc để Deploy</p>
+                                <button class="btn btn-outline" id="btnSelectFolder" style="margin-top:15px">Chọn thư mục thủ công</button>
+                                <input type="file" id="folderInput" webkitdirectory directory style="display:none" />
+                            </div>
+                        </div>
+
+                        <!-- Right: Staging Table -->
+                        <div class="panel staging-panel">
+                            <div class="panel-glass">
+                                <h2 class="section-title"><span class="section-icon">📦</span> Chờ xác nhận (Staging)</h2>
+                                
+                                <div class="form-row staging-config">
+                                    <div class="form-group" style="flex:2">
+                                        <label>Team đích (Chọn hoặc gõ tên mới)</label>
+                                        <div class="input-wrapper">
+                                            <input type="text" id="inputTeamName" placeholder="Tạo Team mới hoặc chọn bên cạnh..." autocomplete="off" />
+                                            <select id="selectTeam" class="input-action" style="width:32px; opacity:0; cursor:pointer;">
+                                                <option value="">Loading...</option>
+                                            </select>
+                                            <span style="position:absolute; right:10px; top:12px; pointer-events:none;">▼</span>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" style="flex:1; justify-content:flex-end;">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="checkAutoIgnore" checked />
+                                            Tự động siêu .gitignore
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="table-container">
+                                    <table class="staging-table">
+                                        <thead>
+                                            <tr>
+                                                <th width="30">Git</th>
+                                                <th>Thư mục</th>
+                                                <th>Tên Repo Target</th>
+                                                <th width="40" title="Private Repo?">🔒</th>
+                                                <th width="80">Quyền</th>
+                                                <th width="30"></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="stagingTbody">
+                                            <tr><td colspan="6" class="table-empty">Kéo thư mục vào khu vực bên trái để bắt đầu</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                
+                                <div class="bulk-footer">
+                                    <div class="bulk-progress-wrapper" style="flex:1; margin-right:20px; display:none;">
+                                        <div class="progress-bar"><div class="progress-fill" id="bulkProgressFill"></div></div>
+                                        <div id="bulkStatusText" style="font-size:11px; margin-top:4px; color:var(--text-muted);">Đang phân tích...</div>
+                                    </div>
+                                    <button class="btn btn-primary" id="btnDeployBulk" disabled>
+                                        <span class="btn-icon">🚀</span><span>Deploy Repositories</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

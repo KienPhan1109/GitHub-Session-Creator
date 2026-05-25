@@ -49,6 +49,27 @@ class GitHubAPI {
     }
 
     /**
+     * Lấy danh sách chi tiết các Teams (id, name, slug)
+     */
+    async getTeamsDetailed() {
+        try {
+            const res = await this.api.get(`/orgs/${this.orgName}/teams`, {
+                params: { per_page: 100 },
+            });
+            return {
+                success: true,
+                teams: res.data.map((t) => ({ id: t.id, name: t.name, slug: t.slug })),
+            };
+        } catch (err) {
+            return {
+                success: false,
+                error: err.response?.data?.message || err.message,
+                teams: [],
+            };
+        }
+    }
+
+    /**
      * Tạo Team trong Organization
      */
     async createTeam(name) {
@@ -69,11 +90,11 @@ class GitHubAPI {
     /**
      * Tạo Repository trong Organization
      */
-    async createRepo(name) {
+    async createRepo(name, isPrivate = false) {
         try {
             await this.api.post(`/orgs/${this.orgName}/repos`, {
                 name: name,
-                private: false,
+                private: isPrivate,
                 auto_init: false,
             });
             return { success: true };
@@ -86,13 +107,13 @@ class GitHubAPI {
     }
 
     /**
-     * Add Repository vào Team và cấp quyền READ
+     * Add Repository vào Team và cấp quyền
      */
-    async addRepoToTeam(teamSlug, repoName) {
+    async addRepoToTeam(teamSlug, repoName, permission = "pull") {
         try {
             await this.api.put(
                 `/orgs/${this.orgName}/teams/${teamSlug}/repos/${this.orgName}/${repoName}`,
-                { permission: "pull" },
+                { permission },
             );
             return { success: true };
         } catch (err) {

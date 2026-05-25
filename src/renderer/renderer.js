@@ -268,4 +268,239 @@ document.addEventListener("DOMContentLoaded", async () => {
         div.textContent = text;
         return div.innerHTML;
     }
+
+    // === Bulk Deployer Logic ===
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const views = document.querySelectorAll('.view');
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            tabBtns.forEach(b => b.classList.remove('active'));
+            views.forEach(v => v.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(btn.dataset.target + 'View').classList.add('active');
+            if (btn.dataset.target === 'bulkDeployer') {
+                loadTeams();
+            }
+        });
+    });
+
+    const dropZone = document.getElementById('dropZone');
+    const folderInput = document.getElementById('folderInput');
+    const btnSelectFolder = document.getElementById('btnSelectFolder');
+    const stagingTbody = document.getElementById('stagingTbody');
+    const inputTeamName = document.getElementById('inputTeamName');
+    const selectTeam = document.getElementById('selectTeam');
+    const btnDeployBulk = document.getElementById('btnDeployBulk');
+    const checkAutoIgnore = document.getElementById('checkAutoIgnore');
+    const bulkProgressWrapper = document.querySelector('.bulk-progress-wrapper');
+    const bulkProgressFill = document.getElementById('bulkProgressFill');
+    const bulkStatusText = document.getElementById('bulkStatusText');
+
+    let stagedItems = [];
+
+    async function loadTeams() {
+        const token = inputToken.value.trim();
+        const org = inputOrg.value.trim();
+        if (!token || !org) return;
+        
+        selectTeam.innerHTML = '<option value="">...Loading...</option>';
+        const result = await window.electronAPI.getAllTeams(token, org);
+        selectTeam.innerHTML = '<option value="">-- Chọn Team đã có --</option>';
+        if (result.success && result.teams) {
+            result.teams.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.slug;
+                opt.textContent = t.name;
+                selectTeam.appendChild(opt);
+            });
+        }
+    }
+
+    selectTeam.addEventListener('change', (e) => {
+        if (e.target.value) {
+            inputTeamName.value = e.target.options[e.target.selectedIndex].text;
+        }
+    });
+
+    btnSelectFolder.addEventListener('click', () => { folderInput.click(); });
+    folderInput.addEventListener('change', async (e) => {
+        if (e.target.files.length > 0) {
+            // Because input[webkitdirectory] returns all subfiles, there's no native clear way to get the dropped folder's exact path gracefully without parsing paths. 
+            // We will display an alert directing user to drag and drop instead for the best experience.
+            alert("Vui lòng kéo & thả thư mục trực tiếp vào ô vuông thay vì chọn nút (nút chọn sẽ quét quá sâu vào tất cả file).");
+            folderInput.value = "";
+        }
+    });
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', e => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+    dropZone.addEventListener('drop', async e => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length === 1) {
+            const file = files[0];
+            let folderPath = file.path;
+            if (!folderPath && window.electronAPI.getFilePath) {
+                folderPath = window.electronAPI.getFilePath(file);
+            }
+            await scanFolder(folderPath);
+        } else {
+            alert("Chỉ hỗ trợ kéo 1 thư mục mẹ vào");
+        }
+    });
+
+    async function scanFolder(folderPath) {
+        const result = await window.electronAPI.scanDirectory(folderPath);
+        if (!result.success) {
+            alert("Lỗi: " + result.error);
+            return;
+        }
+        
+        stagedItems = result.items;
+        renderStagedItems();
+    }
+
+    function renderStagedItems() {
+        stagingTbody.innerHTML = '';
+        if (stagedItems.length === 0) {
+            stagingTbody.innerHTML = '<tr><td colspan="6" class="table-empty">Không tìm thấy thư mục con nào phù hợp</td></tr>';
+            btnDeployBulk.disabled = true;
+            return;
+        }
+        
+        stagedItems.forEach(item => {
+            const tr = document.createElement('tr');
+            
+            // Git status
+            const iconTd = document.createElement('td');
+            iconTd.style.textAlign = 'center';
+            iconTd.innerHTML = item.hasGit ? '<span title="Đã có Git origin! Có thể sẽ ghi đè" style="color:var(--warning);font-size:16px;">⚠️</span>' : '<span style="color:var(--success);font-size:16px;">✅</span>';
+            
+            // Original folder
+            const origTd = document.createElement('td');
+            origTd.textContent = item.name;
+            
+            // Target name
+            const nameTd = document.createElement('td');
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.value = item.name;
+            nameInput.onchange = (e) => { item.targetName = e.target.value; };
+            item.targetName = item.name;
+            nameTd.appendChild(nameInput);
+            
+            // Privacy
+            const privTd = document.createElement('td');
+            privTd.style.textAlign = 'center';
+            const privCheck = document.createElement('input');
+            privCheck.type = 'checkbox';
+            privCheck.checked = false; // default false = public
+            privCheck.onchange = (e) => { item.isPrivate = e.target.checked; };
+            item.isPrivate = false;
+            privTd.appendChild(privCheck);
+            
+            // Perms
+            const permTd = document.createElement('td');
+            const permSel = document.createElement('select');
+            ['pull', 'push', 'admin'].forEach(p => {
+                const op = document.createElement('option');
+                op.value = p; op.textContent = p.toUpperCase();
+                permSel.appendChild(op);
+            });
+            permSel.onchange = (e) => { item.permission = e.target.value; };
+            item.permission = 'pull';
+            permTd.appendChild(permSel);
+            
+            // Action
+            const actTd = document.createElement('td');
+            actTd.style.textAlign = 'center';
+            const delBtn = document.createElement('button');
+            delBtn.innerHTML = '❌';
+            delBtn.style.background = 'none'; delBtn.style.border = 'none'; delBtn.style.cursor = 'pointer';
+            delBtn.style.fontSize = '14px';
+            delBtn.onclick = () => {
+                stagedItems = stagedItems.filter(i => i.id !== item.id);
+                renderStagedItems();
+            };
+            actTd.appendChild(delBtn);
+            
+            tr.append(iconTd, origTd, nameTd, privTd, permTd, actTd);
+            stagingTbody.appendChild(tr);
+        });
+        
+        btnDeployBulk.disabled = false;
+    }
+
+    btnDeployBulk.addEventListener('click', async () => {
+        const token = inputToken.value.trim();
+        const org = inputOrg.value.trim();
+        const teamName = inputTeamName.value.trim();
+        const autoIgnore = checkAutoIgnore.checked;
+        
+        if(!token || !org) { alert("Vui lòng nhập Token và Organization ở tab Auto Creator trước"); return; }
+        if(!teamName) { alert("Chưa chọn Team đích"); return; }
+        if(stagedItems.length === 0) return;
+        
+        btnDeployBulk.disabled = true;
+        bulkProgressWrapper.style.display = 'flex';
+        
+        try {
+            let total = stagedItems.length;
+            let p = 0;
+            
+            bulkStatusText.textContent = `Đang thiết lập Team ${teamName}...`;
+            const teamResult = await window.electronAPI.githubCreateTeam(token, org, teamName);
+            let teamSlug = '';
+            if (teamResult.success) {
+                teamSlug = teamResult.slug;
+            } else {
+                teamSlug = teamName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+            }
+            
+            for (const item of stagedItems) {
+                p++;
+                bulkProgressFill.style.width = Math.round((p/total)*100) + '%';
+                bulkStatusText.textContent = `Deploying ${item.targetName} (${p}/${total})...`;
+                
+                // Prompt if exist git conflict
+                if (item.hasGit) {
+                    const choice = await window.electronAPI.promptOverwrite(item.targetName);
+                    if (choice === 'cancel') {
+                        addLogEntry('warn', 'Người dùng hủy toàn bộ quá trình do xung đột Git');
+                        throw new Error("Người dùng hủy lệnh deploy");
+                    }
+                    if (choice === 'skip') {
+                        addLogEntry('info', `Đã bỏ qua thư mục ${item.targetName}`);
+                        continue;
+                    }
+                }
+                
+                await window.electronAPI.githubCreateRepo(token, org, item.targetName, item.isPrivate);
+                await window.electronAPI.githubAddRepoToTeam(token, org, teamSlug, item.targetName, item.permission);
+                
+                const res = await window.electronAPI.gitPushFolder({
+                    folderPath: item.fullPath,
+                    token,
+                    org,
+                    repoName: item.targetName,
+                    autoIgnore
+                });
+                
+                if (!res.success) {
+                    addLogEntry('error', `Lỗi git sync ${item.targetName}: ${res.error}`);
+                } else {
+                    addLogEntry('success', `Đã đẩy xong code ${item.targetName}`);
+                }
+            }
+            
+            bulkStatusText.textContent = "Deploy hoàn tất!";
+            alert("Hoàn tất quá trình Bulk Deploy!");
+        } catch (e) {
+            bulkStatusText.textContent = "Lỗi trong quá trình Deploy";
+            addLogEntry('error', `Lỗi Bulk Deploy: ${e.message}`);
+        }
+        
+        btnDeployBulk.disabled = false;
+    });
 });
